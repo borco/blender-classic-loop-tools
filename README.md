@@ -78,6 +78,8 @@ If `blender` isn't on your PATH, create a file called `local.mk` with its path. 
 BLENDER = C:/path/to/blender.exe
 ```
 
+The code follows [Blender's Python style guide](https://developer.blender.org/docs/handbook/guidelines/python/), which is PEP 8 with a few changes. Names that are only used inside the add-on start with one underscore, except for classes registered with Blender. We also require type hints and docstrings.
+
 The test also compares every setting with Blender's own tools, so it fails if a new Blender version renames or removes one.
 
 ## License

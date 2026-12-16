@@ -20,7 +20,7 @@ from bpy.props import (
 # ---------------------------------------------------------------------------
 
 
-def factor_property() -> Any:
+def _factor_property() -> Any:
     """Return the strength setting that most tools share."""
     return FloatProperty(
         name="Factor",
@@ -32,7 +32,7 @@ def factor_property() -> Any:
     )
 
 
-def lock_property() -> Any:
+def _lock_property() -> Any:
     """Return the X, Y and Z axis locks."""
     return BoolVectorProperty(
         name="Lock",
@@ -43,7 +43,7 @@ def lock_property() -> Any:
     )
 
 
-def even_spacing_property() -> Any:
+def _even_spacing_property() -> Any:
     """Return the switch for equal distances between vertices."""
     return BoolProperty(
         name="Space Evenly",
@@ -52,7 +52,7 @@ def even_spacing_property() -> Any:
     )
 
 
-def interpolation_property() -> Any:
+def _interpolation_property() -> Any:
     """Return the choice between a smooth and a straight curve."""
     return EnumProperty(
         name="Interpolation",
@@ -64,7 +64,7 @@ def interpolation_property() -> Any:
     )
 
 
-def iterations_property() -> Any:
+def _iterations_property() -> Any:
     """Return the number of times to relax a loop."""
     return IntProperty(
         name="Iterations",
@@ -75,7 +75,7 @@ def iterations_property() -> Any:
     )
 
 
-def parallel_property() -> Any:
+def _parallel_property() -> Any:
     """Return the switch for also changing the parallel loops."""
     return BoolProperty(
         name="Parallel",
@@ -89,7 +89,7 @@ def parallel_property() -> Any:
 # ---------------------------------------------------------------------------
 
 
-def parallel_edges(bm: bmesh.types.BMesh) -> set[bmesh.types.BMEdge]:
+def _parallel_edges(bm: bmesh.types.BMesh) -> set[bmesh.types.BMEdge]:
     """Return the unselected edges reached from the selected ones by crossing quads."""
     selected = {edge for edge in bm.edges if edge.select and not edge.hide}
     seen = set(selected)
@@ -105,7 +105,7 @@ def parallel_edges(bm: bmesh.types.BMesh) -> set[bmesh.types.BMEdge]:
     return seen - selected
 
 
-class SavedSelection(NamedTuple):
+class _SavedSelection(NamedTuple):
     """The selected elements of one mesh in Edit Mode, by index."""
 
     mesh: bpy.types.Mesh
@@ -145,30 +145,30 @@ class SavedSelection(NamedTuple):
         bmesh.update_edit_mesh(self.mesh, loop_triangles=True, destructive=False)
 
 
-def select_parallel_loops(mesh: bpy.types.Mesh, edges: Sequence[int]) -> None:
+def _select_parallel_loops(mesh: bpy.types.Mesh, edges: Sequence[int]) -> None:
     """Select the given edges and the ones parallel to them. Needs edge select mode."""
     bm = bmesh.from_edit_mesh(mesh)
     bm.edges.ensure_lookup_table()
     # Changing the select mode can drop edges from the selection.
     for index in edges:
         bm.edges[index].select_set(True)
-    for edge in parallel_edges(bm):
+    for edge in _parallel_edges(bm):
         edge.select_set(True)
     bm.select_flush_mode()
     bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
 
 
-def run_on_parallel_loops(context: bpy.types.Context, run: Callable[[], set[str]]) -> set[str]:
+def _run_on_parallel_loops(context: bpy.types.Context, run: Callable[[], set[str]]) -> set[str]:
     """Call run() with the parallel loops selected too, then restore the selection."""
     tool_settings = context.tool_settings
     select_mode = tuple(tool_settings.mesh_select_mode)
-    saved = [SavedSelection.save(obj.data) for obj in context.objects_in_mode_unique_data]
+    saved = [_SavedSelection.save(obj.data) for obj in context.objects_in_mode_unique_data]
 
     # In vertex mode, the edges between neighboring loops would get selected too.
     tool_settings.mesh_select_mode = (False, True, False)
     try:
         for selection in saved:
-            select_parallel_loops(selection.mesh, selection.edges)
+            _select_parallel_loops(selection.mesh, selection.edges)
         return run()
     finally:
         tool_settings.mesh_select_mode = select_mode
@@ -176,7 +176,7 @@ def run_on_parallel_loops(context: bpy.types.Context, run: Callable[[], set[str]
             selection.restore()
 
 
-def run_tool(
+def _run_tool(
     operator: bpy.types.Operator,
     context: bpy.types.Context,
     run: Callable[[], set[str]],
@@ -185,7 +185,7 @@ def run_tool(
 ) -> set[str]:
     """Run one of Blender's tools for our operator, and pass on its error message if it fails."""
     try:
-        return run_on_parallel_loops(context, run) if parallel else run()
+        return _run_on_parallel_loops(context, run) if parallel else run()
     except RuntimeError as error:
         operator.report({'WARNING'}, str(error).strip())
         return {'CANCELLED'}
@@ -201,10 +201,10 @@ class MESH_OT_classic_loop_relax(bpy.types.Operator):
     bl_label = "Relax"
     bl_options = {'REGISTER', 'UNDO'}
 
-    interpolation: interpolation_property()
-    iterations: iterations_property()
-    even_spacing: even_spacing_property()
-    parallel: parallel_property()
+    interpolation: _interpolation_property()
+    iterations: _iterations_property()
+    even_spacing: _even_spacing_property()
+    parallel: _parallel_property()
 
     @classmethod
     def poll(cls, context: bpy.types.Context) -> bool:
@@ -221,7 +221,7 @@ class MESH_OT_classic_loop_relax(bpy.types.Operator):
                 even_spacing=self.even_spacing,
             )
 
-        return run_tool(self, context, run, parallel=self.parallel)
+        return _run_tool(self, context, run, parallel=self.parallel)
 
 
 class MESH_OT_classic_loop_space(bpy.types.Operator):
@@ -231,10 +231,10 @@ class MESH_OT_classic_loop_space(bpy.types.Operator):
     bl_label = "Space"
     bl_options = {'REGISTER', 'UNDO'}
 
-    interpolation: interpolation_property()
-    factor: factor_property()
-    lock: lock_property()
-    parallel: parallel_property()
+    interpolation: _interpolation_property()
+    factor: _factor_property()
+    lock: _lock_property()
+    parallel: _parallel_property()
 
     @classmethod
     def poll(cls, context: bpy.types.Context) -> bool:
@@ -251,7 +251,7 @@ class MESH_OT_classic_loop_space(bpy.types.Operator):
                 lock=self.lock,
             )
 
-        return run_tool(self, context, run, parallel=self.parallel)
+        return _run_tool(self, context, run, parallel=self.parallel)
 
 
 # ---------------------------------------------------------------------------
@@ -332,11 +332,11 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
         default=0.0,
         subtype='ANGLE',
     )
-    circle_regular: even_spacing_property()
-    circle_factor: factor_property()
-    circle_lock: lock_property()
+    circle_regular: _even_spacing_property()
+    circle_factor: _factor_property()
+    circle_lock: _lock_property()
 
-    curve_interpolation: interpolation_property()
+    curve_interpolation: _interpolation_property()
     curve_clamp_elevation: EnumProperty(
         name="Clamp",
         items=(
@@ -351,9 +351,9 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
         description="Continue past the ends of the selection",
         default=False,
     )
-    curve_regular: even_spacing_property()
-    curve_factor: factor_property()
-    curve_lock: lock_property()
+    curve_regular: _even_spacing_property()
+    curve_factor: _factor_property()
+    curve_lock: _lock_property()
 
     flatten_method: EnumProperty(
         name="Plane",
@@ -364,8 +364,8 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
         ),
         default='BEST_FIT',
     )
-    flatten_factor: factor_property()
-    flatten_lock: lock_property()
+    flatten_factor: _factor_property()
+    flatten_lock: _lock_property()
 
     gstretch_method: EnumProperty(
         name="Method",
@@ -381,18 +381,18 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
         description="Remove the annotation strokes after use",
         default=False,
     )
-    gstretch_factor: factor_property()
-    gstretch_lock: lock_property()
+    gstretch_factor: _factor_property()
+    gstretch_lock: _lock_property()
 
-    relax_interpolation: interpolation_property()
-    relax_iterations: iterations_property()
-    relax_even_spacing: even_spacing_property()
-    relax_parallel: parallel_property()
+    relax_interpolation: _interpolation_property()
+    relax_iterations: _iterations_property()
+    relax_even_spacing: _even_spacing_property()
+    relax_parallel: _parallel_property()
 
-    space_interpolation: interpolation_property()
-    space_factor: factor_property()
-    space_lock: lock_property()
-    space_parallel: parallel_property()
+    space_interpolation: _interpolation_property()
+    space_factor: _factor_property()
+    space_lock: _lock_property()
+    space_parallel: _parallel_property()
 
 
 # ---------------------------------------------------------------------------
@@ -400,7 +400,7 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
 # ---------------------------------------------------------------------------
 
 
-class Tool(NamedTuple):
+class _Tool(NamedTuple):
     """One button, and the operator it runs."""
 
     key: str
@@ -413,11 +413,11 @@ class Tool(NamedTuple):
     """Blender's own tool, when the operator is one of ours."""
 
 
-BRIDGE_PROPERTIES = ("number_cuts", "interpolation", "smoothness", "twist_offset")
+_BRIDGE_PROPERTIES = ("number_cuts", "interpolation", "smoothness", "twist_offset")
 
-ALL_TOOLS = (
-    Tool("bridge", "Bridge", "mesh.bridge_edge_loops", "bridge", BRIDGE_PROPERTIES),
-    Tool(
+_ALL_TOOLS = (
+    _Tool("bridge", "Bridge", "mesh.bridge_edge_loops", "bridge", _BRIDGE_PROPERTIES),
+    _Tool(
         "circle",
         "Circle",
         "mesh.circularize",
@@ -433,23 +433,23 @@ ALL_TOOLS = (
             "lock",
         ),
     ),
-    Tool(
+    _Tool(
         "curve",
         "Curve",
         "mesh.curve_edge_loops_between_selected",
         "curve",
         ("interpolation", "clamp_elevation", "extend_loop", "regular", "factor", "lock"),
     ),
-    Tool("flatten", "Flatten", "mesh.flatten", "flatten", ("method", "factor", "lock")),
-    Tool(
+    _Tool("flatten", "Flatten", "mesh.flatten", "flatten", ("method", "factor", "lock")),
+    _Tool(
         "gstretch",
         "Gstretch",
         "mesh.fit_edge_loops_to_annotation",
         "gstretch",
         ("method", "delete_strokes", "factor", "lock"),
     ),
-    Tool("loft", "Loft", "mesh.bridge_edge_loops", "bridge", BRIDGE_PROPERTIES),
-    Tool(
+    _Tool("loft", "Loft", "mesh.bridge_edge_loops", "bridge", _BRIDGE_PROPERTIES),
+    _Tool(
         "relax",
         "Relax",
         MESH_OT_classic_loop_relax.bl_idname,
@@ -457,7 +457,7 @@ ALL_TOOLS = (
         ("interpolation", "iterations", "even_spacing", "parallel"),
         "mesh.relax_edge_loops",
     ),
-    Tool(
+    _Tool(
         "space",
         "Space",
         MESH_OT_classic_loop_space.bl_idname,
@@ -468,16 +468,16 @@ ALL_TOOLS = (
 )
 
 
-def is_available(tool: Tool) -> bool:
+def _is_available(tool: _Tool) -> bool:
     """Return whether this Blender version has the tool. Blender 5.2 lacks three of them."""
     _module, name = (tool.runs or tool.operator).split(".")
     return name in dir(bpy.ops.mesh)
 
 
-TOOLS = tuple(tool for tool in ALL_TOOLS if is_available(tool))
+_TOOLS = tuple(tool for tool in _ALL_TOOLS if _is_available(tool))
 
 
-def draw_button(layout: bpy.types.UILayout, tool: Tool, settings: ClassicLoopSettings) -> None:
+def _draw_button(layout: bpy.types.UILayout, tool: _Tool, settings: ClassicLoopSettings) -> None:
     """Draw the button of a tool, with the current settings."""
     # Run at once with the main viewport region, also from the sidebar:
     # Flatten's View plane needs it.
@@ -491,6 +491,27 @@ def draw_button(layout: bpy.types.UILayout, tool: Tool, settings: ClassicLoopSet
         button.type = 'CLOSED' if settings.loft_loop else 'SINGLE'
 
 
+def _draw_settings(layout: bpy.types.UILayout, tool: _Tool, settings: ClassicLoopSettings) -> None:
+    """Draw the settings of a tool."""
+    column = layout.column()
+    if tool.key == "loft":
+        column.prop(settings, "loft_loop")
+    for name in tool.properties:
+        setting = f"{tool.prefix}_{name}"
+        if name == "lock":
+            row = column.row(align=True)
+            for axis, text in enumerate("XYZ"):
+                icon = 'LOCKED' if getattr(settings, setting)[axis] else 'UNLOCKED'
+                row.prop(settings, setting, index=axis, text=text, icon=icon, toggle=True)
+            continue
+        row = column.row()
+        if name == "custom_radius":
+            row.active = settings.circle_use_custom_radius
+        elif tool.prefix == "bridge" and name in {"interpolation", "smoothness"}:
+            row.active = settings.bridge_number_cuts > 0
+        row.prop(settings, setting)
+
+
 class VIEW3D_MT_classic_loop_tools(bpy.types.Menu):
     """The submenu in the right-click menu of Edit Mode."""
 
@@ -498,8 +519,8 @@ class VIEW3D_MT_classic_loop_tools(bpy.types.Menu):
 
     def draw(self, context: bpy.types.Context) -> None:
         """Draw a button for every tool."""
-        for tool in TOOLS:
-            draw_button(self.layout, tool, context.window_manager.classic_loop_tools)
+        for tool in _TOOLS:
+            _draw_button(self.layout, tool, context.window_manager.classic_loop_tools)
 
 
 class VIEW3D_PT_classic_loop_tools(bpy.types.Panel):
@@ -515,50 +536,27 @@ class VIEW3D_PT_classic_loop_tools(bpy.types.Panel):
     def draw(self, context: bpy.types.Context) -> None:
         """Draw every tool, each with settings that can be folded out."""
         settings = context.window_manager.classic_loop_tools
-        for tool in TOOLS:
+        for tool in _TOOLS:
             header, body = self.layout.panel(f"classic_loop_tools_{tool.key}", default_closed=True)
-            draw_button(header, tool, settings)
+            _draw_button(header, tool, settings)
             if body is not None:
-                VIEW3D_PT_classic_loop_tools.__draw_settings(body, tool, settings)
-
-    @staticmethod
-    def __draw_settings(
-        layout: bpy.types.UILayout, tool: Tool, settings: ClassicLoopSettings
-    ) -> None:
-        """Draw the settings of a tool."""
-        column = layout.column()
-        if tool.key == "loft":
-            column.prop(settings, "loft_loop")
-        for name in tool.properties:
-            setting = f"{tool.prefix}_{name}"
-            if name == "lock":
-                row = column.row(align=True)
-                for axis, text in enumerate("XYZ"):
-                    icon = 'LOCKED' if getattr(settings, setting)[axis] else 'UNLOCKED'
-                    row.prop(settings, setting, index=axis, text=text, icon=icon, toggle=True)
-                continue
-            row = column.row()
-            if name == "custom_radius":
-                row.active = settings.circle_use_custom_radius
-            elif tool.prefix == "bridge" and name in {"interpolation", "smoothness"}:
-                row.active = settings.bridge_number_cuts > 0
-            row.prop(settings, setting)
+                _draw_settings(body, tool, settings)
 
 
-def draw_context_menu(self: bpy.types.Menu, _context: bpy.types.Context) -> None:
+def _draw_context_menu(self: bpy.types.Menu, _context: bpy.types.Context) -> None:
     """Add our submenu to the right-click menu."""
     self.layout.menu(VIEW3D_MT_classic_loop_tools.__name__)
     self.layout.separator()
 
 
-def move_to_top() -> None:
+def _move_to_top() -> None:
     """Put our entry above those of other add-ons, such as the original LoopTools."""
     menu = bpy.types.VIEW3D_MT_edit_mesh_context_menu
-    menu.remove(draw_context_menu)
-    menu.prepend(draw_context_menu)
+    menu.remove(_draw_context_menu)
+    menu.prepend(_draw_context_menu)
 
 
-classes = (
+_CLASSES = (
     MESH_OT_classic_loop_relax,
     MESH_OT_classic_loop_space,
     ClassicLoopSettings,
@@ -569,19 +567,19 @@ classes = (
 
 def register() -> None:
     """Add everything to Blender. Called when the add-on is enabled."""
-    for cls in classes:
+    for cls in _CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.WindowManager.classic_loop_tools = PointerProperty(type=ClassicLoopSettings)
-    bpy.types.VIEW3D_MT_edit_mesh_context_menu.prepend(draw_context_menu)
+    bpy.types.VIEW3D_MT_edit_mesh_context_menu.prepend(_draw_context_menu)
     # Add-ons that load after this one would end up above it, so move up once all are loaded.
-    bpy.app.timers.register(move_to_top, first_interval=0.0)
+    bpy.app.timers.register(_move_to_top, first_interval=0.0)
 
 
 def unregister() -> None:
     """Remove everything again. Called when the add-on is disabled."""
-    if bpy.app.timers.is_registered(move_to_top):
-        bpy.app.timers.unregister(move_to_top)
-    bpy.types.VIEW3D_MT_edit_mesh_context_menu.remove(draw_context_menu)
+    if bpy.app.timers.is_registered(_move_to_top):
+        bpy.app.timers.unregister(_move_to_top)
+    bpy.types.VIEW3D_MT_edit_mesh_context_menu.remove(_draw_context_menu)
     del bpy.types.WindowManager.classic_loop_tools
-    for cls in reversed(classes):
+    for cls in reversed(_CLASSES):
         bpy.utils.unregister_class(cls)

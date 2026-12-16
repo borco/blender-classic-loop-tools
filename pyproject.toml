@@ -11,11 +11,13 @@ dev = ["ruff"]
 [tool.uv]
 package = false
 
+# Follows Blender's Python style guide, which is PEP 8 with a few changes:
+# https://developer.blender.org/docs/handbook/guidelines/python/
 [tool.ruff]
-line-length = 100
+line-length = 120
 
 [tool.ruff.lint]
-select = ["ANN", "B", "C4", "D", "E", "F", "I", "N", "PL", "RUF", "SIM", "UP", "W"]
+select = ["A", "ANN", "B", "C4", "D", "E", "F", "I", "N", "PL", "RUF", "SIM", "UP", "W"]
 ignore = [
     "ANN401",  # Blender's property functions have no useful type.
     "N801",    # Blender wants class names such as VIEW3D_PT_example.

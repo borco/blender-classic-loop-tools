@@ -170,9 +170,7 @@ def selection() -> list[list[int]]:
 
 def moved(before: list[Vector]) -> set[int]:
     """Return the indices of the vertices that have moved since positions() gave this list."""
-    return {
-        i for i, (a, b) in enumerate(zip(before, positions(), strict=True)) if (a - b).length > 1e-5
-    }
+    return {i for i, (a, b) in enumerate(zip(before, positions(), strict=True)) if (a - b).length > 1e-5}
 
 
 class ClassicLoopToolsTest(unittest.TestCase):
@@ -205,11 +203,9 @@ class ClassicLoopToolsTest(unittest.TestCase):
         menu = bpy.types.VIEW3D_MT_edit_mesh_context_menu
         menu.prepend(other_addon)
         try:
-            addon.move_to_top()
-            order = [
-                f for f in menu.draw._draw_funcs if f in (other_addon, addon.draw_context_menu)
-            ]
-            self.assertEqual(order, [addon.draw_context_menu, other_addon])
+            addon._move_to_top()
+            order = [f for f in menu.draw._draw_funcs if f in (other_addon, addon._draw_context_menu)]
+            self.assertEqual(order, [addon._draw_context_menu, other_addon])
         finally:
             menu.remove(other_addon)
 
@@ -218,7 +214,7 @@ class ClassicLoopToolsTest(unittest.TestCase):
 
         This fails if a new Blender version renames, removes or changes one of them.
         """
-        for tool in addon.TOOLS:
+        for tool in addon._TOOLS:
             properties = operator(tool.operator).get_rna_type().properties
             for name in tool.properties:
                 with self.subTest(tool=tool.key, property=name):
