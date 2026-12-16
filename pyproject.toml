@@ -23,9 +23,6 @@ ignore = [
     "RUF012",  # Blender wants bl_options to be a plain set.
 ]
 
-[tool.ruff.lint.per-file-ignores]
-"tests/*" = ["D102"]  # The names of the tests say what they check.
-
 [tool.ruff.format]
 quote-style = "preserve"  # Blender style: single quotes for enum values, double for text.
 

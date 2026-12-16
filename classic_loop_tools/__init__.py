@@ -20,7 +20,7 @@ from bpy.props import (
 # ---------------------------------------------------------------------------
 
 
-def _factor() -> Any:
+def factor_property() -> Any:
     """Return the strength setting that most tools share."""
     return FloatProperty(
         name="Factor",
@@ -32,7 +32,7 @@ def _factor() -> Any:
     )
 
 
-def _lock() -> Any:
+def lock_property() -> Any:
     """Return the X, Y and Z axis locks."""
     return BoolVectorProperty(
         name="Lock",
@@ -43,7 +43,7 @@ def _lock() -> Any:
     )
 
 
-def _even() -> Any:
+def even_spacing_property() -> Any:
     """Return the switch for equal distances between vertices."""
     return BoolProperty(
         name="Space Evenly",
@@ -52,7 +52,7 @@ def _even() -> Any:
     )
 
 
-def _interpolation() -> Any:
+def interpolation_property() -> Any:
     """Return the choice between a smooth and a straight curve."""
     return EnumProperty(
         name="Interpolation",
@@ -64,7 +64,7 @@ def _interpolation() -> Any:
     )
 
 
-def _iterations() -> Any:
+def iterations_property() -> Any:
     """Return the number of times to relax a loop."""
     return IntProperty(
         name="Iterations",
@@ -75,7 +75,7 @@ def _iterations() -> Any:
     )
 
 
-def _parallel() -> Any:
+def parallel_property() -> Any:
     """Return the switch for also changing the parallel loops."""
     return BoolProperty(
         name="Parallel",
@@ -201,10 +201,10 @@ class MESH_OT_classic_loop_relax(bpy.types.Operator):
     bl_label = "Relax"
     bl_options = {'REGISTER', 'UNDO'}
 
-    interpolation: _interpolation()
-    iterations: _iterations()
-    even_spacing: _even()
-    parallel: _parallel()
+    interpolation: interpolation_property()
+    iterations: iterations_property()
+    even_spacing: even_spacing_property()
+    parallel: parallel_property()
 
     @classmethod
     def poll(cls, context: bpy.types.Context) -> bool:
@@ -231,10 +231,10 @@ class MESH_OT_classic_loop_space(bpy.types.Operator):
     bl_label = "Space"
     bl_options = {'REGISTER', 'UNDO'}
 
-    interpolation: _interpolation()
-    factor: _factor()
-    lock: _lock()
-    parallel: _parallel()
+    interpolation: interpolation_property()
+    factor: factor_property()
+    lock: lock_property()
+    parallel: parallel_property()
 
     @classmethod
     def poll(cls, context: bpy.types.Context) -> bool:
@@ -332,11 +332,11 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
         default=0.0,
         subtype='ANGLE',
     )
-    circle_regular: _even()
-    circle_factor: _factor()
-    circle_lock: _lock()
+    circle_regular: even_spacing_property()
+    circle_factor: factor_property()
+    circle_lock: lock_property()
 
-    curve_interpolation: _interpolation()
+    curve_interpolation: interpolation_property()
     curve_clamp_elevation: EnumProperty(
         name="Clamp",
         items=(
@@ -351,9 +351,9 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
         description="Continue past the ends of the selection",
         default=False,
     )
-    curve_regular: _even()
-    curve_factor: _factor()
-    curve_lock: _lock()
+    curve_regular: even_spacing_property()
+    curve_factor: factor_property()
+    curve_lock: lock_property()
 
     flatten_method: EnumProperty(
         name="Plane",
@@ -364,8 +364,8 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
         ),
         default='BEST_FIT',
     )
-    flatten_factor: _factor()
-    flatten_lock: _lock()
+    flatten_factor: factor_property()
+    flatten_lock: lock_property()
 
     gstretch_method: EnumProperty(
         name="Method",
@@ -381,18 +381,18 @@ class ClassicLoopSettings(bpy.types.PropertyGroup):
         description="Remove the annotation strokes after use",
         default=False,
     )
-    gstretch_factor: _factor()
-    gstretch_lock: _lock()
+    gstretch_factor: factor_property()
+    gstretch_lock: lock_property()
 
-    relax_interpolation: _interpolation()
-    relax_iterations: _iterations()
-    relax_even_spacing: _even()
-    relax_parallel: _parallel()
+    relax_interpolation: interpolation_property()
+    relax_iterations: iterations_property()
+    relax_even_spacing: even_spacing_property()
+    relax_parallel: parallel_property()
 
-    space_interpolation: _interpolation()
-    space_factor: _factor()
-    space_lock: _lock()
-    space_parallel: _parallel()
+    space_interpolation: interpolation_property()
+    space_factor: factor_property()
+    space_lock: lock_property()
+    space_parallel: parallel_property()
 
 
 # ---------------------------------------------------------------------------
@@ -413,10 +413,10 @@ class Tool(NamedTuple):
     """Blender's own tool, when the operator is one of ours."""
 
 
-_BRIDGE = ("number_cuts", "interpolation", "smoothness", "twist_offset")
+BRIDGE_PROPERTIES = ("number_cuts", "interpolation", "smoothness", "twist_offset")
 
 ALL_TOOLS = (
-    Tool("bridge", "Bridge", "mesh.bridge_edge_loops", "bridge", _BRIDGE),
+    Tool("bridge", "Bridge", "mesh.bridge_edge_loops", "bridge", BRIDGE_PROPERTIES),
     Tool(
         "circle",
         "Circle",
@@ -448,7 +448,7 @@ ALL_TOOLS = (
         "gstretch",
         ("method", "delete_strokes", "factor", "lock"),
     ),
-    Tool("loft", "Loft", "mesh.bridge_edge_loops", "bridge", _BRIDGE),
+    Tool("loft", "Loft", "mesh.bridge_edge_loops", "bridge", BRIDGE_PROPERTIES),
     Tool(
         "relax",
         "Relax",
@@ -491,27 +491,6 @@ def draw_button(layout: bpy.types.UILayout, tool: Tool, settings: ClassicLoopSet
         button.type = 'CLOSED' if settings.loft_loop else 'SINGLE'
 
 
-def draw_settings(layout: bpy.types.UILayout, tool: Tool, settings: ClassicLoopSettings) -> None:
-    """Draw the settings of a tool."""
-    column = layout.column()
-    if tool.key == "loft":
-        column.prop(settings, "loft_loop")
-    for name in tool.properties:
-        setting = f"{tool.prefix}_{name}"
-        if name == "lock":
-            row = column.row(align=True)
-            for axis, text in enumerate("XYZ"):
-                icon = 'LOCKED' if getattr(settings, setting)[axis] else 'UNLOCKED'
-                row.prop(settings, setting, index=axis, text=text, icon=icon, toggle=True)
-            continue
-        row = column.row()
-        if name == "custom_radius":
-            row.active = settings.circle_use_custom_radius
-        elif tool.prefix == "bridge" and name in {"interpolation", "smoothness"}:
-            row.active = settings.bridge_number_cuts > 0
-        row.prop(settings, setting)
-
-
 class VIEW3D_MT_classic_loop_tools(bpy.types.Menu):
     """The submenu in the right-click menu of Edit Mode."""
 
@@ -540,7 +519,30 @@ class VIEW3D_PT_classic_loop_tools(bpy.types.Panel):
             header, body = self.layout.panel(f"classic_loop_tools_{tool.key}", default_closed=True)
             draw_button(header, tool, settings)
             if body is not None:
-                draw_settings(body, tool, settings)
+                VIEW3D_PT_classic_loop_tools.__draw_settings(body, tool, settings)
+
+    @staticmethod
+    def __draw_settings(
+        layout: bpy.types.UILayout, tool: Tool, settings: ClassicLoopSettings
+    ) -> None:
+        """Draw the settings of a tool."""
+        column = layout.column()
+        if tool.key == "loft":
+            column.prop(settings, "loft_loop")
+        for name in tool.properties:
+            setting = f"{tool.prefix}_{name}"
+            if name == "lock":
+                row = column.row(align=True)
+                for axis, text in enumerate("XYZ"):
+                    icon = 'LOCKED' if getattr(settings, setting)[axis] else 'UNLOCKED'
+                    row.prop(settings, setting, index=axis, text=text, icon=icon, toggle=True)
+                continue
+            row = column.row()
+            if name == "custom_radius":
+                row.active = settings.circle_use_custom_radius
+            elif tool.prefix == "bridge" and name in {"interpolation", "smoothness"}:
+                row.active = settings.bridge_number_cuts > 0
+            row.prop(settings, setting)
 
 
 def draw_context_menu(self: bpy.types.Menu, _context: bpy.types.Context) -> None:
