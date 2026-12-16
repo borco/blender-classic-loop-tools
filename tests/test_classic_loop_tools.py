@@ -51,6 +51,13 @@ def operator(idname: str) -> Any:
     return getattr(getattr(bpy.ops, module), name)
 
 
+def expected_labels() -> list[str]:
+    """Return the buttons that this Blender version should have."""
+    if bpy.app.version < (5, 3, 0):
+        return ["Bridge", "Circle", "Flatten", "Loft", "Space"]
+    return ["Bridge", "Circle", "Curve", "Flatten", "Gstretch", "Loft", "Relax", "Space"]
+
+
 def settings() -> Any:
     """Return the add-on's settings."""
     return bpy.context.window_manager.classic_loop_tools
@@ -200,13 +207,15 @@ class ClassicLoopToolsTest(unittest.TestCase):
         self.assertEqual(results[0], results[1])
         self.assertEqual(
             [b[0] for b in results[0]],
-            ["Bridge", "Circle", "Curve", "Flatten", "Gstretch", "Loft", "Relax", "Space"],
+            expected_labels(),
         )
         self.assertEqual({b[2] for b in results[0]}, {'EXEC_REGION_WIN'})
 
     def test_circle_flatten_curve(self) -> None:
         block = [16, 17, 18, 23, 24, 25, 30, 31, 32]
         for label, indices in (("Circle", block), ("Flatten", block), ("Curve", [21, 24, 27])):
+            if label not in expected_labels():
+                continue
             with self.subTest(label):
                 make("grid")
                 select_verts(indices)
@@ -224,6 +233,8 @@ class ClassicLoopToolsTest(unittest.TestCase):
     def test_relax_and_space(self) -> None:
         for kind in ("grid", "tube"):
             for label in ("Relax", "Space"):
+                if label not in expected_labels():
+                    continue
                 for mode in ('VERT', 'EDGE'):
                     with self.subTest(kind=kind, tool=label, mode=mode):
                         make(kind, mode)

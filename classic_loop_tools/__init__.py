@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The LoopTools menu and sidebar panel, for the loop tools built into Blender 5.3."""
+"""The LoopTools menu and sidebar panel, for the loop tools built into Blender 5.2 and later."""
 
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple, Self
@@ -409,11 +409,13 @@ class Tool(NamedTuple):
     prefix: str
     """Setting "<prefix>_<name>" goes to the operator property "<name>"."""
     properties: tuple[str, ...]
+    runs: str = ""
+    """Blender's own tool, when the operator is one of ours."""
 
 
 _BRIDGE = ("number_cuts", "interpolation", "smoothness", "twist_offset")
 
-TOOLS = (
+ALL_TOOLS = (
     Tool("bridge", "Bridge", "mesh.bridge_edge_loops", "bridge", _BRIDGE),
     Tool(
         "circle",
@@ -453,6 +455,7 @@ TOOLS = (
         MESH_OT_classic_loop_relax.bl_idname,
         "relax",
         ("interpolation", "iterations", "even_spacing", "parallel"),
+        "mesh.relax_edge_loops",
     ),
     Tool(
         "space",
@@ -460,8 +463,18 @@ TOOLS = (
         MESH_OT_classic_loop_space.bl_idname,
         "space",
         ("interpolation", "factor", "lock", "parallel"),
+        "mesh.space_edge_loops_evenly",
     ),
 )
+
+
+def is_available(tool: Tool) -> bool:
+    """Return whether this Blender version has the tool. Blender 5.2 lacks three of them."""
+    _module, name = (tool.runs or tool.operator).split(".")
+    return name in dir(bpy.ops.mesh)
+
+
+TOOLS = tuple(tool for tool in ALL_TOOLS if is_available(tool))
 
 
 def draw_button(layout: bpy.types.UILayout, tool: Tool, settings: ClassicLoopSettings) -> None:

@@ -1,4 +1,4 @@
-# Needs GNU make, uv, and Blender 5.3 or later.
+# Needs GNU make, uv, and Blender 5.2 or later.
 # If blender isn't on your PATH, set its path in local.mk (not committed):
 #   BLENDER = C:/path/to/blender.exe
 -include local.mk

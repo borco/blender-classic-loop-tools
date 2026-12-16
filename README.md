@@ -1,6 +1,6 @@
 # Classic Loop Tools
 
-Brings the LoopTools menu and sidebar panel back to Blender, using the loop tools that are built into Blender 5.3.
+Brings back the classic LoopTools menu and sidebar panel, using the loop tools that are built into Blender 5.2 and later.
 
 Blender 5.2 and 5.3 added their own versions of the LoopTools tools, under new names in Mesh > Transform. This add-on puts them back in one place, under the names you know. Each button runs Blender's own tool.
 
@@ -8,7 +8,14 @@ This is an independent project. It isn't affiliated with the original [LoopTools
 
 ## Install
 
-You need Blender 5.3 or later.
+You need Blender 5.2 or later. Blender 5.2 LTS has five of the eight tools, and 5.3 has them all:
+
+| | 5.2 LTS | 5.3 and later |
+| --- | --- | --- |
+| Bridge, Circle, Flatten, Loft, Space | Yes | Yes |
+| Curve, Gstretch, Relax | No | Yes |
+
+The menu and panel only show the tools your Blender has. For the other three in 5.2, you can install the original LoopTools alongside this add-on.
 
 1. Download `classic_loop_tools-<version>.zip` from the [latest release](https://github.com/borco/blender-classic-loop-tools/releases/latest). Don't unzip it.
 2. In Blender, go to Preferences > Get Extensions, open the menu at the top right, choose Install from Disk and pick the zip.
@@ -62,6 +69,8 @@ make build   # check the manifest and build dist/classic_loop_tools-<version>.zi
 make         # check, test and build
 make clean   # delete dist/
 ```
+
+To test with another Blender version, add its path: `make test BLENDER=C:/path/to/blender.exe`.
 
 If `blender` isn't on your PATH, create a file called `local.mk` with its path. Git ignores it.
 

@@ -3,7 +3,7 @@
 name = "blender-classic-loop-tools"
 version = "0"
 description = "Development environment for the Classic Loop Tools add-on"
-requires-python = ">=3.13"  # Blender 5.3 has Python 3.13. ruff checks the code for that version.
+requires-python = ">=3.13"  # Blender 5.2 and 5.3 have Python 3.13. ruff checks the code for that version.
 
 [dependency-groups]
 dev = ["ruff"]

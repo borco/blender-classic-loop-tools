@@ -1,14 +1,14 @@
 schema_version = "1.0.0"
 
 id = "classic_loop_tools"
-version = "1.0.0"
+version = "1.1.0"
 name = "Classic Loop Tools"
 tagline = "The LoopTools menu and panel for Blender's built-in loop tools"
 maintainer = "borco"
 type = "add-on"
 tags = ["Mesh"]
 
-blender_version_min = "5.3.0"
+blender_version_min = "5.2.0"
 license = ["SPDX:GPL-3.0-or-later"]
 
 [build]
