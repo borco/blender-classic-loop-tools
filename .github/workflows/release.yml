@@ -1,0 +1,90 @@
+# Pushing a version tag, such as v1.2.0, tests the add-on and publishes a
+# release with the zip. Started by hand from the Actions tab, it does the same
+# without publishing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # The oldest supported version and the newest one, with the checksums from
+  # https://download.blender.org/release/
+  BLENDER_OLDEST: 5.2.6
+  BLENDER_OLDEST_SHA256: cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e
+  BLENDER_NEWEST: 5.3.1
+  BLENDER_NEWEST_SHA256: 32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # All commits and tags, for the checks and the notes.
+          persist-credentials: false
+
+      - name: Check that the tag is on main and matches the manifest
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' classic_loop_tools/blender_manifest.toml)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the manifest says $version."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tagged commit is not on main."
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Check the code
+        run: make check
+
+      - name: Download Blender
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy libegl1 libgl1 libsm6 libxfixes3 libxi6 libxkbcommon0 libxrender1 libxxf86vm1
+          download() {
+            file="blender-$1-linux-x64.tar.xz"
+            curl -fsS --retry 3 -o "$RUNNER_TEMP/$file" "https://download.blender.org/release/Blender${1%.*}/$file"
+            echo "$2  $RUNNER_TEMP/$file" | sha256sum --check
+            mkdir "$RUNNER_TEMP/blender-$1"
+            tar -xf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/blender-$1" --strip-components 1
+          }
+          download "$BLENDER_OLDEST" "$BLENDER_OLDEST_SHA256"
+          download "$BLENDER_NEWEST" "$BLENDER_NEWEST_SHA256"
+
+      - name: Test with the oldest Blender
+        run: make test BLENDER="$RUNNER_TEMP/blender-$BLENDER_OLDEST/blender"
+
+      - name: Test with the newest Blender
+        run: make test BLENDER="$RUNNER_TEMP/blender-$BLENDER_NEWEST/blender"
+
+      - name: Build the zip
+        run: make build BLENDER="$RUNNER_TEMP/blender-$BLENDER_NEWEST/blender"
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          previous=$(git describe --tags --abbrev=0 --match 'v*' HEAD^)
+          {
+            echo "**Changes since $previous:**"
+            echo
+            git log --reverse --format='- %s' "$previous..HEAD"
+            echo
+            echo "**Install:** download \`classic_loop_tools-$version.zip\` below. In Blender, go to Preferences > Get Extensions, open the menu at the top right, choose Install from Disk and pick the zip."
+            echo
+            echo "Tested with Blender $BLENDER_OLDEST and $BLENDER_NEWEST on Linux."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" "dist/classic_loop_tools-$version.zip" \
+            --verify-tag --title "Classic Loop Tools $version" --notes-file "$RUNNER_TEMP/notes.md"

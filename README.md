@@ -82,6 +82,20 @@ The code follows [Blender's Python style guide](https://developer.blender.org/do
 
 The test also compares every setting with Blender's own tools, so it fails if a new Blender version renames or removes one.
 
+### Making a release
+
+1. Set the new `version` in `classic_loop_tools/blender_manifest.toml`, commit it and push `main`.
+2. Tag that commit and push the tag:
+
+   ```sh
+   git tag v1.2.0
+   git push origin v1.2.0
+   ```
+
+GitHub then runs the checks, tests the add-on with Blender 5.2 LTS and 5.3, and publishes the release with the zip. It stops if the tag doesn't match the manifest or isn't on `main`. The release notes list the commits since the previous release, and can be edited afterwards.
+
+To try all of this without publishing, run the Release workflow by hand from the Actions tab.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE)
