@@ -6,6 +6,8 @@ Blender 5.2 and 5.3 added their own versions of the LoopTools tools, under new n
 
 This is an independent project. It isn't affiliated with the original [LoopTools](https://extensions.blender.org/add-ons/looptools/) and contains none of its code.
 
+![panels](docs/panels.png)
+
 ## Install
 
 You need Blender 5.2 or later. Blender 5.2 LTS has five of the eight tools, and 5.3 has them all:
