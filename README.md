@@ -1,0 +1,74 @@
+# Classic Loop Tools
+
+Brings the LoopTools menu and sidebar panel back to Blender, using the loop tools that are built into Blender 5.3.
+
+Blender 5.2 and 5.3 added their own versions of the LoopTools tools, under new names in Mesh > Transform. This add-on puts them back in one place, under the names you know. Each button runs Blender's own tool.
+
+This is an independent project. It isn't affiliated with the original [LoopTools](https://extensions.blender.org/add-ons/looptools/) and contains none of its code.
+
+## Install
+
+You need Blender 5.3 or later.
+
+1. Build the zip with `make build` (see [Development](#development)). It's in `dist/`.
+2. In Blender, go to Preferences > Get Extensions, open the menu at the top right, choose Install from Disk and pick the zip.
+
+## Use
+
+In Edit Mode, either:
+
+- right-click and open **Classic Loop Tools**, or
+- press N and open **Edit > Classic Loop Tools**. The arrow beside each tool opens its settings.
+
+The menu uses the settings from the panel. After running a tool, you can adjust the result in the Redo panel (F9). That doesn't change the panel's settings. Settings go back to their defaults when Blender restarts.
+
+| Button | Blender's own tool |
+| --- | --- |
+| Bridge | Bridge Edge Loops, in pairs |
+| Circle | To Circle |
+| Curve | Curve Edge Loops Between Selected |
+| Flatten | Flatten |
+| Gstretch | Fit Edge Loops To Annotation |
+| Loft | Bridge Edge Loops, through all the loops in turn |
+| Relax | Relax Edge Loops |
+| Space | Space Edge Loops Evenly |
+
+**Parallel**, in Relax and Space, also changes the loops parallel to the ones you selected. It finds them by crossing quads, so it stops at triangles, n-gons and hidden faces.
+
+## Compare with the original LoopTools
+
+You can install both. Each has its own menu, panel and settings. In the right-click menu, Classic Loop Tools comes first. If you enable the original while Blender is running, that takes effect after a restart.
+
+1. Select a loop and run a tool from the **LoopTools** menu.
+2. Undo with Ctrl+Z, then run the same tool from **Classic Loop Tools**.
+
+Use matching settings in both panels. Parallel here is Input: Parallel (all) there, Factor is Influence (1.0 is 100%), and Cuts is one less than Segments.
+
+## Differences from LoopTools
+
+- Results can differ slightly, because Blender's tools work a little differently.
+- Gstretch follows annotations only, not Grease Pencil objects, and can't turn a stroke into new vertices.
+- Bridge and Loft have no minimum width, remove faces or reverse options.
+
+## Development
+
+You need GNU make and Blender, but no Python setup: the tests run in Blender's own Python. On Windows, make also needs the Unix tools that come with Git.
+
+```sh
+make test    # run the headless tests
+make build   # check the manifest and build dist/classic_loop_tools-<version>.zip
+make         # both
+make clean   # delete dist/
+```
+
+If `blender` isn't on your PATH, create a file called `local.mk` with its path. Git ignores it.
+
+```make
+BLENDER = C:/path/to/blender.exe
+```
+
+The test also compares every setting with Blender's own tools, so it fails if a new Blender version renames or removes one.
+
+## License
+
+[GPL-3.0-or-later](LICENSE)
