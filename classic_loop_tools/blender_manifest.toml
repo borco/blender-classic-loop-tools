@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "classic_loop_tools"
-version = "1.1.0"
+version = "1.2.0"
 name = "Classic Loop Tools"
 tagline = "The LoopTools menu and panel for Blender's built-in loop tools"
 maintainer = "borco"
