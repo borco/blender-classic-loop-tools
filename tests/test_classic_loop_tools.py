@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Headless test. Run from the repository root:
-
-blender --background --factory-startup --python-exit-code 1 --python tests/test_classic_loop_tools.py
-"""
+"""Headless tests. Run them with "make test"."""
 
 import random
 import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, Self
 
 import bmesh
 import bpy
@@ -24,37 +22,41 @@ ROWS = 7
 class FakeLayout:
     """Stands in for Blender's layout: records buttons and checks that settings exist."""
 
-    def __init__(self, buttons=None):
+    def __init__(self, buttons: list[Any] | None = None) -> None:
+        """Share the list of recorded buttons with the parent layout, if there is one."""
         self.buttons = [] if buttons is None else buttons
 
-    def operator(self, idname, text=""):
+    def operator(self, idname: str, text: str = "") -> SimpleNamespace:
         button = SimpleNamespace()
         self.buttons.append((text, idname, self.operator_context, button))
         return button
 
-    def prop(self, data, name, **_options):
+    def prop(self, data: bpy.types.bpy_struct, name: str, **_options: object) -> None:
         if name not in data.bl_rna.properties:
             raise AssertionError(f"missing setting: {name}")
 
-    def panel(self, _idname, default_closed=False):
-        return FakeLayout(self.buttons), FakeLayout(self.buttons)
+    def panel(self, _idname: str, *, default_closed: bool = False) -> tuple[Self, Self]:
+        assert default_closed
+        return type(self)(self.buttons), type(self)(self.buttons)
 
-    def column(self, **_options):
-        return FakeLayout(self.buttons)
+    def column(self, **_options: object) -> Self:
+        return type(self)(self.buttons)
 
     row = column
 
 
-def operator(idname):
+def operator(idname: str) -> Any:
+    """Return the function that runs an operator."""
     module, name = idname.split(".")
     return getattr(getattr(bpy.ops, module), name)
 
 
-def settings():
+def settings() -> Any:
+    """Return the add-on's settings."""
     return bpy.context.window_manager.classic_loop_tools
 
 
-def click(label):
+def click(label: str) -> set[str]:
     """Draw the menu and run one of its buttons, as a click would."""
     layout = FakeLayout()
     addon.VIEW3D_MT_classic_loop_tools.draw(SimpleNamespace(layout=layout), bpy.context)
@@ -62,28 +64,31 @@ def click(label):
     return operator(idname)(**vars(button))
 
 
-def new_scene():
+def new_scene() -> None:
+    """Delete every object."""
     if bpy.context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
 
 
-def edit_bmesh():
+def edit_bmesh() -> bmesh.types.BMesh:
+    """Return the mesh being edited."""
     bm = bmesh.from_edit_mesh(bpy.context.object.data)
     bm.verts.ensure_lookup_table()
     bm.edges.ensure_lookup_table()
     return bm
 
 
-def deselect(bm):
+def deselect(bm: bmesh.types.BMesh) -> None:
+    """Deselect everything."""
     for elements in (bm.faces, bm.edges, bm.verts):
         for element in elements:
             element.select_set(False)
 
 
-def make(kind, select_mode='EDGE'):
-    """A distorted grid or tube with its middle loop selected."""
+def make(kind: str, select_mode: str = 'EDGE') -> None:
+    """Make a distorted grid or tube with its middle loop selected."""
     new_scene()
     if kind == "grid":
         bpy.ops.mesh.primitive_grid_add(x_subdivisions=ROWS - 1, y_subdivisions=ROWS - 1)
@@ -110,7 +115,8 @@ def make(kind, select_mode='EDGE'):
     bpy.ops.mesh.select_mode(type=select_mode)
 
 
-def select_verts(indices):
+def select_verts(indices: list[int]) -> None:
+    """Select only these vertices."""
     bpy.ops.mesh.select_mode(type='VERT')
     bm = edit_bmesh()
     deselect(bm)
@@ -120,46 +126,55 @@ def select_verts(indices):
     bmesh.update_edit_mesh(bpy.context.object.data)
 
 
-def positions():
+def positions() -> list[Vector]:
+    """Return where every vertex is."""
     return [v.co.copy() for v in edit_bmesh().verts]
 
 
-def selection():
+def selection() -> list[list[int]]:
+    """Return the selected vertices, edges and faces."""
     bm = edit_bmesh()
     return [[e.index for e in elements if e.select] for elements in (bm.verts, bm.edges, bm.faces)]
 
 
-def moved(before):
-    return {i for i, (a, b) in enumerate(zip(before, positions())) if (a - b).length > 1e-5}
+def moved(before: list[Vector]) -> set[int]:
+    """Return the vertices that are no longer where they were."""
+    return {
+        i for i, (a, b) in enumerate(zip(before, positions(), strict=True)) if (a - b).length > 1e-5
+    }
 
 
 class ClassicLoopToolsTest(unittest.TestCase):
-    def setUp(self):
+    """Every test starts with the add-on enabled and ends with it disabled."""
+
+    def setUp(self) -> None:
         addon.register()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         new_scene()
         addon.unregister()
 
-    def test_register_again(self):
+    def test_register_again(self) -> None:
         addon.unregister()
         self.assertFalse(hasattr(bpy.types.WindowManager, "classic_loop_tools"))
         addon.register()
 
-    def test_moves_above_other_addons(self):
-        def other_addon(_self, _context):
+    def test_moves_above_other_addons(self) -> None:
+        def other_addon(_self: bpy.types.Menu, _context: bpy.types.Context) -> None:
             pass
 
         menu = bpy.types.VIEW3D_MT_edit_mesh_context_menu
         menu.prepend(other_addon)
         try:
             addon.move_to_top()
-            order = [f for f in menu.draw._draw_funcs if f in (other_addon, addon.draw_context_menu)]
+            order = [
+                f for f in menu.draw._draw_funcs if f in (other_addon, addon.draw_context_menu)
+            ]
             self.assertEqual(order, [addon.draw_context_menu, other_addon])
         finally:
             menu.remove(other_addon)
 
-    def test_matches_blender(self):
+    def test_matches_blender(self) -> None:
         """Every operator and property exists, with the same default."""
         for tool in addon.TOOLS:
             properties = operator(tool.operator).get_rna_type().properties
@@ -173,9 +188,10 @@ class ClassicLoopToolsTest(unittest.TestCase):
                     if theirs.type == 'ENUM':
                         self.assertEqual(
                             {i.identifier for i in ours.enum_items},
-                            {i.identifier for i in theirs.enum_items})
+                            {i.identifier for i in theirs.enum_items},
+                        )
 
-    def test_menu_and_panel(self):
+    def test_menu_and_panel(self) -> None:
         results = []
         for cls in (addon.VIEW3D_MT_classic_loop_tools, addon.VIEW3D_PT_classic_loop_tools):
             layout = FakeLayout()
@@ -184,10 +200,11 @@ class ClassicLoopToolsTest(unittest.TestCase):
         self.assertEqual(results[0], results[1])
         self.assertEqual(
             [b[0] for b in results[0]],
-            ["Bridge", "Circle", "Curve", "Flatten", "Gstretch", "Loft", "Relax", "Space"])
+            ["Bridge", "Circle", "Curve", "Flatten", "Gstretch", "Loft", "Relax", "Space"],
+        )
         self.assertEqual({b[2] for b in results[0]}, {'EXEC_REGION_WIN'})
 
-    def test_circle_flatten_curve(self):
+    def test_circle_flatten_curve(self) -> None:
         block = [16, 17, 18, 23, 24, 25, 30, 31, 32]
         for label, indices in (("Circle", block), ("Flatten", block), ("Curve", [21, 24, 27])):
             with self.subTest(label):
@@ -197,14 +214,14 @@ class ClassicLoopToolsTest(unittest.TestCase):
                 self.assertEqual(click(label), {'FINISHED'})
                 self.assertTrue(moved(before))
 
-    def test_setting_reaches_tool(self):
+    def test_setting_reaches_tool(self) -> None:
         make("grid")
         settings().flatten_factor = 0.0
         before = positions()
         click("Flatten")
         self.assertFalse(moved(before))
 
-    def test_relax_and_space(self):
+    def test_relax_and_space(self) -> None:
         for kind in ("grid", "tube"):
             for label in ("Relax", "Space"):
                 for mode in ('VERT', 'EDGE'):
@@ -227,9 +244,10 @@ class ClassicLoopToolsTest(unittest.TestCase):
                         self.assertEqual(selection(), selected)
                         self.assertEqual(
                             tuple(bpy.context.tool_settings.mesh_select_mode),
-                            (mode == 'VERT', mode == 'EDGE', False))
+                            (mode == 'VERT', mode == 'EDGE', False),
+                        )
 
-    def test_bridge_and_loft(self):
+    def test_bridge_and_loft(self) -> None:
         for label, loop, faces in (("Bridge", False, 16), ("Loft", False, 24), ("Loft", True, 32)):
             with self.subTest(label, loop=loop):
                 new_scene()

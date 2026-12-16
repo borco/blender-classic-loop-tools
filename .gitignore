@@ -3,3 +3,5 @@ __pycache__/
 *.zip
 dist/
 local.mk
+.venv/
+.ruff_cache/

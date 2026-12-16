@@ -1,0 +1,33 @@
+# Development tools only. The add-on itself needs nothing but Blender.
+[project]
+name = "blender-classic-loop-tools"
+version = "0"
+description = "Development environment for the Classic Loop Tools add-on"
+requires-python = ">=3.13"  # Blender 5.3 has Python 3.13. ruff checks the code for that version.
+
+[dependency-groups]
+dev = ["ruff"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["ANN", "B", "C4", "D", "E", "F", "I", "N", "PL", "RUF", "SIM", "UP", "W"]
+ignore = [
+    "ANN401",  # Blender's property functions have no useful type.
+    "N801",    # Blender wants class names such as VIEW3D_PT_example.
+    "PLR2004", # Plain numbers are fine here, such as a quad's 4 corners.
+    "RUF012",  # Blender wants bl_options to be a plain set.
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D102"]  # The names of the tests say what they check.
+
+[tool.ruff.format]
+quote-style = "preserve"  # Blender style: single quotes for enum values, double for text.
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"

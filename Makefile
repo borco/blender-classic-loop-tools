@@ -1,4 +1,4 @@
-# Needs GNU make and Blender 5.3 or later.
+# Needs GNU make, uv, and Blender 5.3 or later.
 # If blender isn't on your PATH, set its path in local.mk (not committed):
 #   BLENDER = C:/path/to/blender.exe
 -include local.mk
@@ -6,9 +6,19 @@ BLENDER ?= blender
 
 SOURCE = classic_loop_tools
 
-.PHONY: all test build clean
+.PHONY: all check format test build clean
 
-all: test build
+all: check test build
+
+# Check style, type hints and docstrings.
+check:
+	uv run ruff check
+	uv run ruff format --check
+
+# Fix what ruff can fix by itself.
+format:
+	uv run ruff check --fix
+	uv run ruff format
 
 # Run the headless tests with Blender's default settings.
 test:

@@ -52,12 +52,14 @@ Use matching settings in both panels. Parallel here is Input: Parallel (all) the
 
 ## Development
 
-You need GNU make and Blender, but no Python setup: the tests run in Blender's own Python. On Windows, make also needs the Unix tools that come with Git.
+You need GNU make, [uv](https://docs.astral.sh/uv/) and Blender. uv only runs ruff, which checks the code. The tests run in Blender's own Python. On Windows, make also needs the Unix tools that come with Git.
 
 ```sh
+make check   # check style, type hints and docstrings
+make format  # fix what ruff can fix by itself
 make test    # run the headless tests
 make build   # check the manifest and build dist/classic_loop_tools-<version>.zip
-make         # both
+make         # check, test and build
 make clean   # delete dist/
 ```
 
