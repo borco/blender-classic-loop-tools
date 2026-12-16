@@ -10,7 +10,7 @@ This is an independent project. It isn't affiliated with the original [LoopTools
 
 You need Blender 5.3 or later.
 
-1. Build the zip with `make build` (see [Development](#development)). It's in `dist/`.
+1. Download `classic_loop_tools-<version>.zip` from the [latest release](https://github.com/borco/blender-classic-loop-tools/releases/latest). Don't unzip it.
 2. In Blender, go to Preferences > Get Extensions, open the menu at the top right, choose Install from Disk and pick the zip.
 
 ## Use
