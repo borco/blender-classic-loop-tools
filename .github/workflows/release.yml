@@ -12,12 +12,12 @@ permissions:
   contents: write
 
 env:
-  # The oldest supported version and the newest one, with the checksums from
-  # https://download.blender.org/release/
-  BLENDER_OLDEST: 5.2.6
-  BLENDER_OLDEST_SHA256: cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e
-  BLENDER_NEWEST: 5.3.1
-  BLENDER_NEWEST_SHA256: 32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe
+  # The oldest supported Blender series and the newest one, as channels of the
+  # Blender Foundation's snap. Each gives the latest fix release of its series.
+  # download.blender.org refuses GitHub's runners, so the tarballs can't be used.
+  BLENDER: /snap/bin/blender
+  OLDEST_CHANNEL: 5.2lts/stable
+  NEWEST_CHANNEL: 5.3/stable
 
 jobs:
   release:
@@ -47,28 +47,36 @@ jobs:
       - name: Check the code
         run: make check
 
-      - name: Download Blender
+      - name: Install the libraries Blender needs
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy libegl1 libgl1 libsm6 libxfixes3 libxi6 libxkbcommon0 libxrender1 libxxf86vm1
-          download() {
-            file="blender-$1-linux-x64.tar.xz"
-            curl -fsS --retry 3 -o "$RUNNER_TEMP/$file" "https://download.blender.org/release/Blender${1%.*}/$file"
-            echo "$2  $RUNNER_TEMP/$file" | sha256sum --check
-            mkdir "$RUNNER_TEMP/blender-$1"
-            tar -xf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/blender-$1" --strip-components 1
-          }
-          download "$BLENDER_OLDEST" "$BLENDER_OLDEST_SHA256"
-          download "$BLENDER_NEWEST" "$BLENDER_NEWEST_SHA256"
+
+      # Only one version can be installed at a time.
+      - name: Install the oldest Blender
+        run: |
+          sudo snap install blender --classic --channel="$OLDEST_CHANNEL"
+          snap list blender
+          echo "BLENDER_OLDEST=$(snap list blender | awk 'NR == 2 { print $2 }')" >> "$GITHUB_ENV"
 
       - name: Test with the oldest Blender
-        run: make test BLENDER="$RUNNER_TEMP/blender-$BLENDER_OLDEST/blender"
+        run: make test BLENDER="$BLENDER"
+
+      # The oldest version is the strictest judge of the manifest.
+      - name: Build the zip with the oldest Blender
+        run: make build BLENDER="$BLENDER"
+
+      - name: Switch to the newest Blender
+        run: |
+          sudo snap refresh blender --channel="$NEWEST_CHANNEL"
+          snap list blender
+          echo "BLENDER_NEWEST=$(snap list blender | awk 'NR == 2 { print $2 }')" >> "$GITHUB_ENV"
 
       - name: Test with the newest Blender
-        run: make test BLENDER="$RUNNER_TEMP/blender-$BLENDER_NEWEST/blender"
+        run: make test BLENDER="$BLENDER"
 
-      - name: Build the zip
-        run: make build BLENDER="$RUNNER_TEMP/blender-$BLENDER_NEWEST/blender"
+      - name: Check the manifest with the newest Blender
+        run: make validate BLENDER="$BLENDER"
 
       - name: Publish the release
         if: github.ref_type == 'tag'

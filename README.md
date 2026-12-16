@@ -62,12 +62,13 @@ Use matching settings in both panels. Parallel here is Input: Parallel (all) the
 You need GNU make, [uv](https://docs.astral.sh/uv/) and Blender. uv only runs ruff, which checks the code. The tests run in Blender's own Python. On Windows, make also needs the Unix tools that come with Git.
 
 ```sh
-make check   # check style, type hints and docstrings
-make format  # fix what ruff can fix by itself
-make test    # run the headless tests
-make build   # check the manifest and build dist/classic_loop_tools-<version>.zip
-make         # check, test and build
-make clean   # delete dist/
+make check     # check style, type hints and docstrings
+make format    # fix what ruff can fix by itself
+make test      # run the headless tests
+make validate  # check the manifest
+make build     # check the manifest and build dist/classic_loop_tools-<version>.zip
+make           # check, test and build
+make clean     # delete dist/
 ```
 
 To test with another Blender version, add its path: `make test BLENDER=C:/path/to/blender.exe`.
@@ -92,7 +93,7 @@ The test also compares every setting with Blender's own tools, so it fails if a 
    git push origin v1.2.0
    ```
 
-GitHub then runs the checks, tests the add-on with Blender 5.2 LTS and 5.3, and publishes the release with the zip. It stops if the tag doesn't match the manifest or isn't on `main`. The release notes list the commits since the previous release, and can be edited afterwards.
+GitHub then runs the checks, tests the add-on with the latest Blender 5.2 LTS and 5.3, builds the zip with 5.2 LTS, and publishes the release. It stops if the tag doesn't match the manifest or isn't on `main`. The release notes list the commits since the previous release, and can be edited afterwards.
 
 To try all of this without publishing, run the Release workflow by hand from the Actions tab.
 

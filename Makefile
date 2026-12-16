@@ -6,7 +6,7 @@ BLENDER ?= blender
 
 SOURCE = classic_loop_tools
 
-.PHONY: all check format test build clean
+.PHONY: all check format test validate build clean
 
 all: check test build
 
@@ -24,10 +24,13 @@ format:
 test:
 	"$(BLENDER)" --background --factory-startup --python-exit-code 1 --python tests/test_classic_loop_tools.py
 
-# Check the manifest and make dist/classic_loop_tools-<version>.zip.
-build:
-	mkdir -p dist
+# Check the manifest.
+validate:
 	"$(BLENDER)" --factory-startup --command extension validate $(SOURCE)
+
+# Check the manifest and make dist/classic_loop_tools-<version>.zip.
+build: validate
+	mkdir -p dist
 	"$(BLENDER)" --factory-startup --command extension build --source-dir $(SOURCE) --output-dir dist
 
 clean:
